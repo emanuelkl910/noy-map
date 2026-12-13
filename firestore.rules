@@ -1,0 +1,16 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // חבר צוות = מי שיש לו מסמך באוסף team ששמו הוא כתובת הג'ימייל שלו
+    function isTeam() {
+      return request.auth != null && request.auth.token.email != null
+        && exists(/databases/$(database)/documents/team/$(request.auth.token.email));
+    }
+    match /items/{id} {
+      allow read, write: if isTeam();
+    }
+    match /team/{email} {
+      allow read: if request.auth != null && request.auth.token.email == email;
+    }
+  }
+}
