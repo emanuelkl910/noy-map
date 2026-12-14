@@ -35,11 +35,73 @@ const LS = 'noymap.app.v1';
 
 /* ---------- map ---------- */
 const map = L.map('map', { zoomControl: true, maxZoom: 21 }).setView(CFG.center || [30.0475, 35.0236], CFG.zoom || 17);
+/* ---------- basemaps (מודולרי: אפשר להוסיף בעתיד שכבת DWG) ---------- */
 const esriAttr = 'Esri, Maxar, Earthstar Geographics';
-const imagery = CFG.arcgisKey
-  ? L.tileLayer('https://static-map-tiles-api.arcgis.com/arcgis/rest/services/static-basemap-tiles-service/v1/arcgis/imagery/static/tile/{z}/{y}/{x}?token=' + encodeURIComponent(CFG.arcgisKey), { maxZoom: 21, maxNativeZoom: 18, attribution: 'Powered by Esri | ' + esriAttr })
-  : L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', { maxZoom: 21, maxNativeZoom: 18, attribution: 'Powered by Esri | ' + esriAttr });
-imagery.addTo(map);
+const BASEMAPS = {
+  esri: {
+    name: 'Esri',
+    make: async () => CFG.arcgisKey
+      ? L.tileLayer('https://static-map-tiles-api.arcgis.com/arcgis/rest/services/static-basemap-tiles-service/v1/arcgis/imagery/static/tile/{z}/{y}/{x}?token=' + encodeURIComponent(CFG.arcgisKey), { maxZoom: 21, maxNativeZoom: 18, attribution: 'Powered by Esri | ' + esriAttr })
+      : L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', { maxZoom: 21, maxNativeZoom: 18, attribution: 'Powered by Esri | ' + esriAttr })
+  }
+};
+if (CFG.googleKey) BASEMAPS.google = { name: 'Google', make: googleLayer };
+
+// Google Map Tiles API: מבקשים "סשן" פעם בכמה ימים, ושומרים אותו במכשיר
+async function googleSession() {
+  const K = 'noymap.gsession';
+  try { const c = JSON.parse(localStorage.getItem(K) || 'null'); if (c && c.key === CFG.googleKey && c.expiry * 1000 > Date.now() + 864e5) return c.session; } catch (e) {}
+  const r = await fetch('https://tile.googleapis.com/v1/createSession?key=' + encodeURIComponent(CFG.googleKey), {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ mapType: 'satellite', language: 'he-IL', region: 'IL' })
+  });
+  if (!r.ok) throw new Error('google ' + r.status);
+  const j = await r.json();
+  try { localStorage.setItem(K, JSON.stringify({ key: CFG.googleKey, session: j.session, expiry: +j.expiry })); } catch (e) {}
+  return j.session;
+}
+async function googleLayer() {
+  const session = await googleSession();
+  const q = 'session=' + encodeURIComponent(session) + '&key=' + encodeURIComponent(CFG.googleKey);
+  const layer = L.tileLayer('https://tile.googleapis.com/v1/2dtiles/{z}/{x}/{y}?' + q, { maxZoom: 21, maxNativeZoom: 20, attribution: GLOGO + ' Google' });
+  // זכויות יוצרים ורמת הזום המפורטת ביותר באזור, לפי מה שגוגל מחזירה לתצוגה הנוכחית
+  let t;
+  const info = async () => {
+    const b = map.getBounds();
+    try {
+      const r = await fetch('https://tile.googleapis.com/tile/v1/viewport?' + q + '&zoom=' + Math.min(Math.round(map.getZoom()), 22) + '&north=' + b.getNorth() + '&south=' + b.getSouth() + '&east=' + b.getEast() + '&west=' + b.getWest());
+      if (!r.ok) return;
+      const j = await r.json();
+      const c = map.getCenter();
+      const mz = (j.maxZoomRects || []).filter(z => c.lat <= z.north && c.lat >= z.south && c.lng <= z.east && c.lng >= z.west).reduce((m, z) => Math.max(m, z.maxZoom), 0);
+      if (mz && mz !== layer.options.maxNativeZoom) { layer.options.maxNativeZoom = mz; layer.redraw(); }
+      const a = GLOGO + ' ' + esc(j.copyright || 'Google');
+      if (a !== layer.options.attribution) { map.attributionControl.removeAttribution(layer.options.attribution); layer.options.attribution = a; map.attributionControl.addAttribution(a); }
+    } catch (e) {}
+  };
+  const onMove = () => { clearTimeout(t); t = setTimeout(info, 400); };
+  layer.on('add', () => { map.on('moveend', onMove); info(); });
+  layer.on('remove', () => map.off('moveend', onMove));
+  return layer;
+}
+const GLOGO = '<img src="https://maps.gstatic.com/mapfiles/api-3/images/google_white5_hdpi.png" alt="Google" style="height:12px;vertical-align:-2px">';
+
+let baseLayer = null, baseKey = null;
+async function setBasemap(key) {
+  if (!BASEMAPS[key]) key = 'esri';
+  try {
+    const l = await BASEMAPS[key].make();
+    if (baseLayer) map.removeLayer(baseLayer);
+    baseLayer = l.addTo(map); baseLayer.bringToBack(); baseKey = key;
+    try { localStorage.setItem('noymap.base', key); } catch (e) {}
+  } catch (e) {
+    console.error(e); toast('לא הצלחתי לטעון את התצלום של ' + BASEMAPS[key].name + '. בדקו את המפתח ב-config.js');
+    if (key !== 'esri' && !baseLayer) setBasemap('esri');
+  }
+  const b = $('#btnBase'); if (b) { const keys = Object.keys(BASEMAPS); b.hidden = keys.length < 2; b.textContent = 'תצלום: ' + BASEMAPS[baseKey || 'esri'].name; }
+}
+let savedBase = 'esri'; try { savedBase = localStorage.getItem('noymap.base') || (CFG.googleKey ? 'google' : 'esri'); } catch (e) {}
+
 map.attributionControl.setPrefix('<a href="https://leafletjs.com">Leaflet</a>');
 const groups = {}; for (const t in TYPES) groups[t] = L.layerGroup().addTo(map);
 const hover = L.layerGroup().addTo(map), tmp = L.layerGroup().addTo(map);
@@ -367,6 +429,8 @@ $('#btnImport').onclick = async () => {
 
 /* ---------- start ---------- */
 renderSide();
+setBasemap(savedBase);
+$('#btnBase').onclick = () => { const k = Object.keys(BASEMAPS); setBasemap(k[(k.indexOf(baseKey) + 1) % k.length]); };
 (async () => {
   if (CFG.firebase && CFG.firebase.apiKey) {
     try { store = await firebaseStore(); }

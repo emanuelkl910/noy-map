@@ -4,6 +4,9 @@ window.NOY_CONFIG = {
   // מפתח ArcGIS לתצלום האוויר. בלי מפתח משתמשים בשרת הישן של Esri, שעובד אך מיועד לבדיקות.
   arcgisKey: "",
 
+  // מפתח Google Maps Platform (עם Map Tiles API מופעל). כשממלאים אותו מופיע כפתור להחלפה בין Esri לגוגל.
+  googleKey: "",
+
   // ההגדרות מ-Firebase: Project settings > Your apps > Web app > SDK setup (Config)
   firebase: {
     // apiKey: "...",

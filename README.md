@@ -27,6 +27,14 @@
 
 בלי מפתח המפה עדיין עובדת דרך השרת הישן של Esri, אבל הוא מיועד לבדיקות ולא לשימוש קבוע.
 
+## שלב 3ב (רשות): תצלום של גוגל
+תצלומי הלוויין של גוגל בדרך כלל חדים יותר. כשיש מפתח, מופיע במפה כפתור "תצלום" להחלפה בין Esri לגוגל.
+1. נכנסים ל-https://console.cloud.google.com עם אותו חשבון גוגל. אפשר לבחור את פרויקט ה-Firebase, כי הוא כבר פרויקט של Google Cloud.
+2. **Billing**: מחברים אמצעי תשלום. גוגל דורשת את זה, אבל ל-Map Tiles API יש מכסה חינמית חודשית שצוות קטן לא אמור לעבור. אפשר להגדיר תקציב והתראה (Budgets & alerts), למשל על 5 דולר, ליתר ביטחון.
+3. **APIs & Services > Library**: מחפשים **Map Tiles API** ולוחצים **Enable**.
+4. **APIs & Services > Credentials > Create credentials > API key**. בעריכת המפתח: תחת Application restrictions בוחרים **Websites** ומוסיפים `https://emanuelkl910.github.io/*`, ותחת API restrictions בוחרים רק את **Map Tiles API**.
+5. מדביקים את המפתח ב-`config.js`, בשורה `googleKey`.
+
 ## שלב 4: פרסום
 **דרך א: GitHub Pages, בלי להתקין כלום**
 1. ב-https://github.com יוצרים מאגר חדש (Public), למשל `noy-map`.
