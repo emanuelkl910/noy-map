@@ -37,8 +37,8 @@ const LS = 'noymap.app.v1';
 const map = L.map('map', { zoomControl: true, maxZoom: 21 }).setView(CFG.center || [30.0475, 35.0236], CFG.zoom || 17);
 const esriAttr = 'Esri, Maxar, Earthstar Geographics';
 const imagery = CFG.arcgisKey
-  ? L.tileLayer('https://static-map-tiles-api.arcgis.com/arcgis/rest/services/static-basemap-tiles-service/v1/arcgis/imagery/static/tile/{z}/{y}/{x}?token=' + encodeURIComponent(CFG.arcgisKey), { maxZoom: 21, maxNativeZoom: 19, attribution: 'Powered by Esri | ' + esriAttr })
-  : L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', { maxZoom: 21, maxNativeZoom: 19, attribution: 'Powered by Esri | ' + esriAttr });
+  ? L.tileLayer('https://static-map-tiles-api.arcgis.com/arcgis/rest/services/static-basemap-tiles-service/v1/arcgis/imagery/static/tile/{z}/{y}/{x}?token=' + encodeURIComponent(CFG.arcgisKey), { maxZoom: 21, maxNativeZoom: 18, attribution: 'Powered by Esri | ' + esriAttr })
+  : L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', { maxZoom: 21, maxNativeZoom: 18, attribution: 'Powered by Esri | ' + esriAttr });
 imagery.addTo(map);
 map.attributionControl.setPrefix('<a href="https://leafletjs.com">Leaflet</a>');
 const groups = {}; for (const t in TYPES) groups[t] = L.layerGroup().addTo(map);
