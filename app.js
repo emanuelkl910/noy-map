@@ -86,21 +86,68 @@ async function googleLayer() {
 }
 const GLOGO = '<img src="https://maps.gstatic.com/mapfiles/api-3/images/google_white5_hdpi.png" alt="Google" style="height:12px;vertical-align:-2px">';
 
+// תצ"א (תצלום אוויר) הוא רשות: ברירת המחדל היא מפה בלי תצלום, רק שכבות המבנים והדרכים
+const BASE_ORDER = ['none', 'esri', ...(CFG.googleKey ? ['google'] : [])];
 let baseLayer = null, baseKey = null;
 async function setBasemap(key) {
-  if (!BASEMAPS[key]) key = 'esri';
+  if (key !== 'none' && !BASEMAPS[key]) key = 'none';
   try {
-    const l = await BASEMAPS[key].make();
+    const l = key === 'none' ? null : await BASEMAPS[key].make();
     if (baseLayer) map.removeLayer(baseLayer);
-    baseLayer = l.addTo(map); baseLayer.bringToBack(); baseKey = key;
+    baseLayer = l ? l.addTo(map) : null; if (baseLayer) baseLayer.bringToBack(); baseKey = key;
+    map.getContainer().classList.toggle('nophoto', key === 'none');
     try { localStorage.setItem('noymap.base', key); } catch (e) {}
   } catch (e) {
     console.error(e); toast('לא הצלחתי לטעון את התצלום של ' + BASEMAPS[key].name + '. בדקו את המפתח ב-config.js');
-    if (key !== 'esri' && !baseLayer) setBasemap('esri');
   }
-  const b = $('#btnBase'); if (b) { const keys = Object.keys(BASEMAPS); b.hidden = keys.length < 2; b.textContent = 'תצלום: ' + BASEMAPS[baseKey || 'esri'].name; }
+  const b = $('#btnBase'); if (b) b.textContent = 'תצ"א: ' + (baseKey === 'none' ? 'כבוי' : BASEMAPS[baseKey].name);
 }
-let savedBase = 'esri'; try { savedBase = localStorage.getItem('noymap.base') || (CFG.googleKey ? 'google' : 'esri'); } catch (e) {}
+let savedBase = 'none'; try { savedBase = localStorage.getItem('noymap.base') || 'none'; } catch (e) {}
+
+/* ---------- שכבות מהתכניות (DWG שהומרו ל-GeoJSON) ---------- */
+map.createPane('plan'); map.getPane('plan').style.zIndex = 350;
+map.createPane('planLabels'); map.getPane('planLabels').style.zIndex = 360; map.getPane('planLabels').style.pointerEvents = 'none';
+const planRenderer = L.canvas({ pane: 'plan', padding: .3 });
+const ROAD_STYLE = { asphalt: ['#5b5b5b', 1.6], curb: ['#8a8070', 1.1], paved: ['#a8826a', 1.1], dirt: ['#c4a27a', 1.2, '5 4'], axis: ['#bdb5a6', .8, '2 5'], fence: ['#4f7a3c', 1, '6 3'], solar: ['#4a6fa8', 1], other: ['#9c9488', .8] };
+const PLAN = {
+  buildings: { name: 'מבנים', file: 'layers/buildings.geojson', on: true,
+    style: f => f.properties.c === 'temp' ? { color: '#d9822b', weight: 1.3, fillColor: '#f0b56a', fillOpacity: .35 } : { color: '#9e2b25', weight: 1.3, fillColor: '#d8665d', fillOpacity: .35 } },
+  roads: { name: 'דרכים', file: 'layers/roads.geojson', on: true,
+    style: f => { const r = ROAD_STYLE[f.properties.c] || ROAD_STYLE.other; return { color: r[0], weight: r[1], dashArray: r[2] || null, fill: false }; } },
+  labels: { name: 'שמות ומספרי מבנים', file: 'layers/building-labels.geojson', on: true, labels: true },
+  trees: { name: 'עצים מהתכנית', file: 'layers/plan-trees.geojson', on: false, points: true }
+};
+const planLayers = {};
+let planVis = {}; try { planVis = JSON.parse(localStorage.getItem('noymap.plan') || '{}'); } catch (e) {}
+async function loadPlan(k) {
+  const P = PLAN[k];
+  if (planLayers[k]) return planLayers[k];
+  const r = await fetch(P.file); if (!r.ok) throw new Error(P.file);
+  const gj = await r.json();
+  let l;
+  if (P.labels) l = L.layerGroup(gj.features.map(f => L.marker([f.geometry.coordinates[1], f.geometry.coordinates[0]], { pane: 'planLabels', interactive: false, keyboard: false,
+    icon: L.divIcon({ className: 'plan-label', html: '<span>' + esc(f.properties.t) + '</span>', iconSize: null }) })));
+  else if (P.points) l = L.geoJSON(gj, { pointToLayer: (f, ll) => L.circleMarker(ll, { renderer: planRenderer, radius: 2.5, weight: 1, color: '#3e7a2e', fillColor: '#7fbf5a', fillOpacity: .8, interactive: false }) });
+  else l = L.geoJSON(gj, { style: P.style, renderer: planRenderer, interactive: false });
+  planLayers[k] = l; return l;
+}
+const planOn = k => planVis[k] ?? PLAN[k].on;
+async function syncPlan() {
+  for (const k in PLAN) {
+    const on = planOn(k) && !(PLAN[k].labels && map.getZoom() < 17.5);
+    if (on) { try { (await loadPlan(k)).addTo(map); } catch (e) { console.error(e); } }
+    else if (planLayers[k]) planLayers[k].remove();
+  }
+}
+map.on('zoomend', syncPlan);
+function renderPlanUI() {
+  $('#planLayers').innerHTML = Object.entries(PLAN).map(([k, P]) => '<label class="plyr"><input type="checkbox" data-plan="' + k + '"' + (planOn(k) ? ' checked' : '') + '>' + esc(P.name) + '</label>').join('');
+}
+$('#planLayers').addEventListener('change', e => {
+  const k = e.target.dataset.plan; if (!k) return;
+  planVis[k] = e.target.checked; try { localStorage.setItem('noymap.plan', JSON.stringify(planVis)); } catch (er) {}
+  syncPlan();
+});
 
 map.attributionControl.setPrefix('<a href="https://leafletjs.com">Leaflet</a>');
 const groups = {}; for (const t in TYPES) groups[t] = L.layerGroup().addTo(map);
@@ -430,7 +477,8 @@ $('#btnImport').onclick = async () => {
 /* ---------- start ---------- */
 renderSide();
 setBasemap(savedBase);
-$('#btnBase').onclick = () => { const k = Object.keys(BASEMAPS); setBasemap(k[(k.indexOf(baseKey) + 1) % k.length]); };
+$('#btnBase').onclick = () => setBasemap(BASE_ORDER[(BASE_ORDER.indexOf(baseKey) + 1) % BASE_ORDER.length]);
+renderPlanUI(); syncPlan();
 (async () => {
   if (CFG.firebase && CFG.firebase.apiKey) {
     try { store = await firebaseStore(); }

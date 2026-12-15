@@ -1,6 +1,6 @@
 // שומר את קבצי האפליקציה כדי שתיפתח מהר וגם בלי קליטה
-const CACHE = 'noymap-v3';
-const SHELL = ['./', 'index.html', 'app.js', 'config.js', 'leaflet.js', 'leaflet.css', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png'];
+const CACHE = 'noymap-v4';
+const SHELL = ['./', 'index.html', 'app.js', 'config.js', 'leaflet.js', 'leaflet.css', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'layers/buildings.geojson', 'layers/roads.geojson', 'layers/building-labels.geojson', 'layers/plan-trees.geojson'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL))); self.skipWaiting(); });
 self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE).map(k => caches.delete(k))))); self.clients.claim(); });
 self.addEventListener('fetch', e => {

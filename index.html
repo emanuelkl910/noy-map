@@ -115,6 +115,11 @@ small.note{font-size:13px;color:var(--mute)}
 .leaflet-control-attribution{direction:ltr;font-size:10px}
 
 header{padding-top:max(10px,env(safe-area-inset-top))}
+.plan{display:flex;flex-wrap:wrap;gap:6px}
+.plyr{display:flex;align-items:center;gap:6px;padding:6px 12px;border-radius:20px;border:1px solid var(--line);font-size:14px;cursor:pointer;min-height:36px}
+.plyr input{width:18px;height:18px;accent-color:var(--accent)}
+#map.nophoto{background:#f1ead9}
+.plan-label span{display:inline-block;transform:translate(-50%,-50%);white-space:nowrap;font:500 11px Rubik,Arial,sans-serif;color:#3b2a20;text-shadow:0 0 3px #fff,0 0 3px #fff,0 0 2px #fff;direction:rtl}
 </style>
 </head>
 <body>
@@ -129,7 +134,7 @@ header{padding-top:max(10px,env(safe-area-inset-top))}
  </header>
  <main>
   <div id="map" dir="ltr"></div>
-  <div class="map-btns"><button id="btnBase" type="button" hidden>תצלום: Esri</button><button id="btnLocate" type="button">המיקום שלי</button></div>
+  <div class="map-btns"><button id="btnBase" type="button">תצ"א: כבוי</button><button id="btnLocate" type="button">המיקום שלי</button></div>
   <div id="modebar"><b id="modeText"></b><button id="modeHere" type="button" class="ghost">במיקום שלי</button><button id="modeUndo" type="button" class="ghost">בטל נקודה</button><button id="modeDone" type="button" class="pri">סיום</button><button id="modeCancel" type="button">ביטול</button></div>
   <div id="login">
    <div class="card">
@@ -143,6 +148,10 @@ header{padding-top:max(10px,env(safe-area-inset-top))}
   <div>
    <h2>שכבות</h2>
    <div class="layers" id="layers"></div>
+  </div>
+  <div>
+   <h2>רקע</h2>
+   <div class="plan" id="planLayers"></div>
   </div>
   <div id="listBox"></div>
  </aside>
