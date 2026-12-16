@@ -9,6 +9,9 @@ service cloud.firestore {
     match /items/{id} {
       allow read, write: if isTeam();
     }
+    match /photos/{id} {
+      allow read, write: if isTeam();
+    }
     match /team/{email} {
       allow read: if request.auth != null && request.auth.token.email == email;
     }

@@ -160,7 +160,12 @@ function localStore() {
   try { (JSON.parse(localStorage.getItem(LS) || '[]')).forEach(i => items.set(i.id, i)); } catch (e) {}
   const save = () => { try { localStorage.setItem(LS, JSON.stringify([...items.values()])); } catch (e) { toast('המכשיר לא הצליח לשמור'); } };
   status('מצב ניסיון: נשמר במכשיר הזה בלבד');
-  return { put: async () => save(), del: async () => save(), label: 'מצב ניסיון. הנתונים נשמרים רק במכשיר הזה. כדי לשתף עם הצוות, ממלאים את config.js לפי המדריך.' };
+  const PK = id => 'noymap.photo.' + id;
+  return { put: async () => save(), del: async id => { save(); try { localStorage.removeItem(PK(id)); } catch (e) {} },
+    putPhoto: async (id, data) => { try { localStorage.setItem(PK(id), data); } catch (e) { toast('אין מספיק מקום במכשיר לתמונה המלאה. נשמרה רק תמונה מוקטנת.'); } },
+    getPhoto: async id => { try { return localStorage.getItem(PK(id)); } catch (e) { return null; } },
+    delPhoto: async id => { try { localStorage.removeItem(PK(id)); } catch (e) {} },
+    label: 'מצב ניסיון. הנתונים נשמרים רק במכשיר הזה. כדי לשתף עם הצוות, ממלאים את config.js לפי המדריך.' };
 }
 async function firebaseStore() {
   const base = 'https://www.gstatic.com/firebasejs/' + FB_VER + '/';
@@ -206,7 +211,10 @@ async function firebaseStore() {
   const ref = id => fs.doc(db, 'items', id);
   return {
     put: async it => { const { id, ...body } = it; await fs.setDoc(ref(id), JSON.parse(JSON.stringify(body))); },
-    del: async id => fs.deleteDoc(ref(id)),
+    del: async id => { await fs.deleteDoc(ref(id)); fs.deleteDoc(fs.doc(db, 'photos', id)).catch(() => {}); },
+    putPhoto: async (id, data) => fs.setDoc(fs.doc(db, 'photos', id), { data, updated: Date.now() }),
+    getPhoto: async id => { const d = await fs.getDoc(fs.doc(db, 'photos', id)); return d.exists() ? d.data().data : null; },
+    delPhoto: async id => fs.deleteDoc(fs.doc(db, 'photos', id)),
     label: 'הנתונים משותפים לכל הצוות ונשמרים גם בלי קליטה, ומתעדכנים כשהקליטה חוזרת.'
   };
 }
@@ -301,6 +309,7 @@ function openPop(id, ll) {
   if (it.type === 'palms') { selType = 'palms'; hlId = id; renderSide(); scrollHl(); palmHover(id); }
   const el = document.createElement('div'); el.className = 'pop';
   const h = document.createElement('h4'); h.textContent = it.type === 'palms' ? 'תמר מס׳ ' + palmNum(id) : label(it); el.append(h);
+  if (it.thumb) { const im = document.createElement('img'); im.className = 'popimg'; im.src = it.thumb; im.alt = 'תמונה'; im.onclick = () => showPhoto(id); el.append(im); }
   for (const f of T.fields) {
     let v = p[f.k]; if (f.t === 'date') v = fmtD(v); if (f.t === 'chips') v = (v || []).join(' · '); if (f.t === 'check') v = v ? 'כן' : '';
     if (!v || (it.type !== 'palms' && f.k === 'name')) continue;
@@ -317,6 +326,25 @@ function openPop(id, ll) {
 }
 map.on('popupclose', () => { if (hlId) { hlId = null; hover.clearLayers(); renderSide(); } });
 
+/* ---------- photos ---------- */
+// מקטינים בטלפון לפני השמירה: תמונה ממוזערת לרשימה (כמה KB), ותמונה גדולה שנטענת רק בלחיצה
+async function shrink(file, max, q) {
+  const bmp = await createImageBitmap(file, { imageOrientation: 'from-image' }).catch(async () => {
+    const img = new Image(); img.src = URL.createObjectURL(file); await img.decode(); return img; });
+  const w = bmp.width, h = bmp.height, k = Math.min(1, max / Math.max(w, h));
+  const c = document.createElement('canvas'); c.width = Math.round(w * k); c.height = Math.round(h * k);
+  c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height);
+  return c.toDataURL('image/jpeg', q);
+}
+async function showPhoto(id) {
+  const it = items.get(id); if (!it?.thumb) return;
+  const d = $('#dlgPhoto'), img = $('#bigPhoto');
+  img.src = it.thumb; $('#photoCap').textContent = it.type === 'palms' ? 'תמר מס׳ ' + palmNum(id) + (it.props?.group ? ' · ' + it.props.group : '') : label(it);
+  d.showModal();
+  try { const full = await store.getPhoto(id); if (full && d.open) img.src = full; } catch (e) {}
+}
+$('#dlgPhoto').addEventListener('click', e => { if (e.target.id !== 'photoCap') $('#dlgPhoto').close(); });
+
 /* ---------- forms ---------- */
 function openForm(it) {
   const T = TYPES[it.type], p = it.props || {}, frm = $('#frm');
@@ -330,10 +358,15 @@ function openForm(it) {
     else if (f.t === 'area') h += '<label class="f">' + esc(f.l) + '<textarea name="' + f.k + '">' + esc(v) + '</textarea></label>';
     else h += '<label class="f">' + esc(f.l) + '<input name="' + f.k + '" type="' + (f.t === 'date' ? 'date' : 'text') + '" value="' + esc(v) + '" placeholder="' + esc(f.ph || '') + '"' + (f.list ? ' list="dl-' + f.k + '"' : '') + '></label>' + (f.list ? '<datalist id="dl-' + f.k + '">' + groupsList.map(g => '<option value="' + esc(g) + '">').join('') + '</datalist>' : '');
   }
+  h += '<div class="f"><span class="hint">תמונה</span><div class="row">' + (it.thumb ? '<img class="thumb" src="' + esc(it.thumb) + '" alt="">' : '') +
+    '<label class="filebtn"><input type="file" name="photo" accept="image/*" hidden>' + (it.thumb ? 'החלפת תמונה' : 'צילום או בחירת תמונה') + '</label>' +
+    (it.thumb ? '<label class="chips"><label><input type="checkbox" name="nophoto">הסרת התמונה</label></label>' : '') + '<span class="hint" id="photoName"></span></div></div>';
   h += '<div class="acts"><button class="pri" value="ok">שמירה</button><button value="x" formnovalidate>ביטול</button></div>';
   frm.innerHTML = h;
+  const fileIn = frm.querySelector('input[name=photo]');
+  fileIn.onchange = () => { $('#photoName').textContent = fileIn.files[0] ? 'נבחרה תמונה ✓' : ''; };
   const dlg = $('#dlg');
-  dlg.onclose = () => {
+  dlg.onclose = async () => {
     if (dlg.returnValue !== 'ok') return;
     const fd = new FormData(frm), np = {};
     for (const f of T.fields) {
@@ -341,7 +374,21 @@ function openForm(it) {
       else if (f.t === 'check') np[f.k] = fd.has(f.k);
       else np[f.k] = String(fd.get(f.k) || '').trim();
     }
-    put({ ...it, props: np, created: it.created || Date.now() });
+    const out = { ...it, props: np, created: it.created || Date.now() };
+    const file = fileIn.files[0];
+    if (fd.has('nophoto') && !file) { delete out.thumb; store.delPhoto(it.id).catch(() => {}); }
+    if (file) {
+      try {
+        status('מכין תמונה…');
+        out.thumb = await shrink(file, 180, .6);
+        const full = await shrink(file, 1280, .72);
+        await put(out);
+        await store.putPhoto(it.id, full);
+        status(store.label.startsWith('מצב ניסיון') ? 'מצב ניסיון: נשמר במכשיר הזה בלבד' : 'מעודכן ומשותף לצוות');
+        return;
+      } catch (e) { console.error(e); toast('לא הצלחתי לשמור את התמונה'); }
+    }
+    put(out);
   };
   dlg.returnValue = ''; dlg.showModal();
 }
@@ -411,7 +458,7 @@ function renderSide() {
     ps.forEach((i, n) => {
       const gr = i.props?.group || '';
       if (gr !== g) { g = gr; h += '<li style="cursor:default;padding:6px 4px 0"><b style="font-size:14px;color:var(--mute)">' + esc(gr || 'ללא קבוצה') + '</b></li>'; }
-      h += '<li data-id="' + esc(i.id) + '" class="' + (i.id === hlId ? 'hl ' : '') + (i.props?.done ? 'done' : '') + '"><span class="n">' + (n + 1) + '</span><span class="t"><b>תמר ' + (n + 1) + (gr ? ' · ' + esc(gr) : '') + '</b>' + (i.props?.notes ? '<span>' + esc(i.props.notes) + '</span>' : '') + '</span><input type="checkbox" data-done="' + esc(i.id) + '" aria-label="טופל"' + (i.props?.done ? ' checked' : '') + '></li>';
+      h += '<li data-id="' + esc(i.id) + '" class="' + (i.id === hlId ? 'hl ' : '') + (i.props?.done ? 'done' : '') + '"><span class="n">' + (n + 1) + '</span>' + (i.thumb ? '<img class="thumb" data-photo="' + esc(i.id) + '" src="' + esc(i.thumb) + '" alt="תמונה של תמר ' + (n + 1) + '">' : '') + '<span class="t"><b>תמר ' + (n + 1) + (gr ? ' · ' + esc(gr) : '') + '</b>' + (i.props?.notes ? '<span>' + esc(i.props.notes) + '</span>' : '') + '</span><input type="checkbox" data-done="' + esc(i.id) + '" aria-label="טופל"' + (i.props?.done ? ' checked' : '') + '></li>';
     });
     h += '</ul>';
     if (done) h += '<div class="row" style="margin-top:10px"><button type="button" class="ghost" id="resetSeason">עונה חדשה: לסמן את כולם כלא טופלו</button></div>';
@@ -440,6 +487,7 @@ $('#layers').addEventListener('click', e => {
   selType = t; hlId = null; renderSide();
 });
 $('#listBox').addEventListener('click', e => {
+  const ph = e.target.closest('[data-photo]'); if (ph) { showPhoto(ph.dataset.photo); return; }
   const d = e.target.closest('[data-done]');
   if (d) { const it = items.get(d.dataset.done); if (it) put({ ...it, props: { ...it.props, done: d.checked } }); return; }
   const li = e.target.closest('li[data-id]'); if (!li) return;
@@ -470,7 +518,7 @@ $('#btnCopy').onclick = async () => { try { await navigator.clipboard.writeText(
 $('#btnImport').onclick = async () => {
   let d; try { d = JSON.parse($('#restore').value); } catch (e) { toast('הטקסט אינו גיבוי תקין'); return; }
   let n = 0;
-  for (const i of (d?.items || [])) if (i?.id && TYPES[i.type] && i.geom) { await put({ id: String(i.id), type: i.type, geom: i.geom, props: i.props || {}, created: i.created || Date.now() }); n++; }
+  for (const i of (d?.items || [])) if (i?.id && TYPES[i.type] && i.geom) { await put({ id: String(i.id), type: i.type, geom: i.geom, props: i.props || {}, created: i.created || Date.now(), ...(typeof i.thumb === 'string' && i.thumb.startsWith('data:image/') ? { thumb: i.thumb } : {}) }); n++; }
   $('#dlgSet').close(); toast('יובאו ' + n + ' סימונים');
 };
 

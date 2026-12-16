@@ -120,6 +120,12 @@ header{padding-top:max(10px,env(safe-area-inset-top))}
 .plyr input{width:18px;height:18px;accent-color:var(--accent)}
 #map.nophoto{background:#f1ead9}
 .plan-label span{display:inline-block;transform:translate(-50%,-50%);white-space:nowrap;font:500 11px Rubik,Arial,sans-serif;color:#3b2a20;text-shadow:0 0 3px #fff,0 0 3px #fff,0 0 2px #fff;direction:rtl}
+img.thumb{width:48px;height:48px;object-fit:cover;border-radius:8px;flex:none;cursor:zoom-in;border:1px solid var(--line)}
+.popimg{display:block;width:100%;max-height:160px;object-fit:cover;border-radius:8px;margin:4px 0 6px;cursor:zoom-in}
+.filebtn{display:inline-flex;align-items:center;min-height:40px;padding:0 14px;border-radius:10px;border:1px dashed var(--line);cursor:pointer;font-size:15px}
+dialog.photo{width:auto;max-width:96vw;background:#111;color:#eee;padding:8px;cursor:zoom-out}
+dialog.photo img{display:block;max-width:calc(96vw - 16px);max-height:84vh;object-fit:contain;margin:auto}
+dialog.photo p{margin:6px 4px 0;text-align:center;font-size:15px}
 </style>
 </head>
 <body>
@@ -158,6 +164,7 @@ header{padding-top:max(10px,env(safe-area-inset-top))}
 </div>
 <div id="toast"><span id="toastText"></span><button id="toastBtn" type="button">ביטול</button></div>
 <dialog id="dlg"><form id="frm" method="dialog"></form></dialog>
+<dialog id="dlgPhoto" class="photo"><img id="bigPhoto" alt=""><p id="photoCap"></p></dialog>
 <dialog id="dlgSet"><form id="frmSet" method="dialog">
  <h3>הגדרות</h3>
  <p class="hint" id="setInfo"></p>
