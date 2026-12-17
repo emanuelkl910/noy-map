@@ -9,10 +9,12 @@ window.NOY_CONFIG = {
 
   // ההגדרות מ-Firebase: Project settings > Your apps > Web app > SDK setup (Config)
   firebase: {
-    // apiKey: "...",
-    // authDomain: "...",
-    // projectId: "...",
-    // appId: "..."
+    apiKey: "AIzaSyC0rHGLqsAAqCeD0NsOYIsjROoERieW-0Y",
+    authDomain: "noy-smadar.firebaseapp.com",
+    projectId: "noy-smadar",
+    storageBucket: "noy-smadar.firebasestorage.app",
+    messagingSenderId: "140903418128",
+    appId: "1:140903418128:web:eb5904df3372781e403d95"
   },
 
   // מרכז המפה וזום התחלתי (נאות סמדר)
