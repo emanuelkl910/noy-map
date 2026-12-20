@@ -115,6 +115,7 @@ const PLAN = {
   roads: { name: 'דרכים', file: 'layers/roads.geojson', on: true,
     style: f => { const r = ROAD_STYLE[f.properties.c] || ROAD_STYLE.other; return { color: r[0], weight: r[1], dashArray: r[2] || null, fill: false }; } },
   labels: { name: 'שמות ומספרי מבנים', file: 'layers/building-labels.geojson', on: true, labels: true },
+  planned: { name: 'מתוכנן בתכנית 2019', file: 'layers/planned.geojson', on: true, mixed: true },
   trees: { name: 'עצים מהתכנית', file: 'layers/plan-trees.geojson', on: false, points: true }
 };
 const planLayers = {};
@@ -127,6 +128,9 @@ async function loadPlan(k) {
   let l;
   if (P.labels) l = L.layerGroup(gj.features.map(f => L.marker([f.geometry.coordinates[1], f.geometry.coordinates[0]], { pane: 'planLabels', interactive: false, keyboard: false,
     icon: L.divIcon({ className: 'plan-label', html: '<span>' + esc(f.properties.t) + '</span>', iconSize: null }) })));
+  else if (P.mixed) l = L.geoJSON(gj, {
+    style: { color: '#7d7468', weight: 1.2, dashArray: '4 3', fillColor: '#b9b0a2', fillOpacity: .2 }, renderer: planRenderer, interactive: false,
+    pointToLayer: (f, ll) => L.marker(ll, { pane: 'planLabels', interactive: false, keyboard: false, icon: L.divIcon({ className: 'plan-label planned', html: '<span>' + esc(f.properties.t || '') + '</span>', iconSize: null }) }) });
   else if (P.points) l = L.geoJSON(gj, { pointToLayer: (f, ll) => L.circleMarker(ll, { renderer: planRenderer, radius: 2.5, weight: 1, color: '#3e7a2e', fillColor: '#7fbf5a', fillOpacity: .8, interactive: false }) });
   else l = L.geoJSON(gj, { style: P.style, renderer: planRenderer, interactive: false });
   planLayers[k] = l; return l;
