@@ -399,15 +399,19 @@ function bar(text, poly, here) {
   $('#modeUndo').hidden = $('#modeDone').hidden = !poly;
   $('#modeHere').hidden = !here;
   $('#modebar').classList.add('on'); map.doubleClickZoom.disable(); map.getContainer().style.cursor = 'crosshair';
+  document.body.classList.add('drawing'); map.closePopup(); setTimeout(() => map.invalidateSize(), 60);
 }
 function startAdd(type) {
   visible[type] = true; syncVis(); selType = type;
   const T = TYPES[type];
   mode = { type, kind: T.kind, pts: [] };
-  bar(T.kind === 'poly' ? 'לחצו על המפה לסימון פינות האזור, ואז "סיום"' : 'לחצו על המפה במקום של ה' + T.one, T.kind === 'poly', T.kind === 'pt');
+  bar(T.kind === 'poly' ? 'סמנו את פינות האזור' : 'לחצו במקום של ה' + T.one, T.kind === 'poly', T.kind === 'pt');
 }
 function startMove(it) { mode = { move: it }; bar('לחצו על המיקום החדש', false, true); }
-function endMode() { mode = null; tmp.clearLayers(); $('#modebar').classList.remove('on'); map.doubleClickZoom.enable(); map.getContainer().style.cursor = ''; }
+function endMode() {
+  mode = null; tmp.clearLayers(); $('#modebar').classList.remove('on'); map.doubleClickZoom.enable(); map.getContainer().style.cursor = '';
+  document.body.classList.remove('drawing'); setTimeout(() => map.invalidateSize(), 60);
+}
 function drawTmp() {
   tmp.clearLayers();
   if (mode.pts.length > 1) L.polygon(mode.pts, { color: '#fff', weight: 2, dashArray: '5 5', fillColor: '#4f9a3c', fillOpacity: .25, interactive: false }).addTo(tmp);
@@ -425,6 +429,8 @@ function placeAt(ll) {
   if (mode.move) { const it = { ...mode.move, geom: g }; endMode(); put(it); return; }
   if (mode.kind === 'pt') { const it = { id: uid(), type: mode.type, geom: g, props: {} }; endMode(); openForm(it); return; }
   mode.pts.push([g.lat, g.lng]); drawTmp();
+  // אחרי הלחיצה הראשונה ההסבר מתקצר, כדי לא להסתיר את המפה
+  $('#modeText').textContent = mode.pts.length + ' נקודות';
 }
 function mapClick(e) { if (mode) placeAt(e.latlng); }
 map.on('click', mapClick);

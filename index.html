@@ -63,7 +63,10 @@ select.sm{min-height:36px;border-radius:8px;border:1px solid var(--line);backgro
 main{position:relative;background:#cdbb98}
 #map{position:absolute;inset:0;background:#cdbb98}
 .leaflet-container{font-family:inherit}
-#modebar{position:absolute;top:12px;left:50%;transform:translateX(-50%);z-index:900;background:var(--panel);border-radius:14px;padding:8px 10px 8px 14px;box-shadow:0 6px 24px rgba(0,0,0,.25);display:none;gap:8px;align-items:center;max-width:calc(100% - 24px);flex-wrap:wrap}
+#modebar{position:absolute;bottom:14px;left:50%;transform:translateX(-50%);z-index:900;background:var(--panel);border-radius:14px;padding:6px 8px 6px 12px;box-shadow:0 4px 16px rgba(0,0,0,.25);display:none;gap:6px;align-items:center;max-width:calc(100% - 16px);white-space:nowrap;font-size:14px}
+#modebar button{min-height:38px;padding:0 10px;font-size:14px}
+body.drawing .map-btns{display:none}
+@media(max-width:820px){body.drawing aside{display:none}body.drawing .app{grid-template-rows:auto minmax(0,1fr)}#modebar b{max-width:34vw;overflow:hidden;text-overflow:ellipsis}}
 #modebar.on{display:flex}
 #modebar b{font-weight:500}
 #login{position:absolute;inset:0;display:grid;place-items:center;z-index:800;padding:16px;background:repeating-linear-gradient(135deg,#d8c7a2 0 22px,#d2bf98 22px 44px)}
@@ -141,7 +144,7 @@ dialog.photo p{margin:6px 4px 0;text-align:center;font-size:15px}
  <main>
   <div id="map" dir="ltr"></div>
   <div class="map-btns"><button id="btnBase" type="button">תצ"א: כבוי</button><button id="btnLocate" type="button">המיקום שלי</button></div>
-  <div id="modebar"><b id="modeText"></b><button id="modeHere" type="button" class="ghost">במיקום שלי</button><button id="modeUndo" type="button" class="ghost">בטל נקודה</button><button id="modeDone" type="button" class="pri">סיום</button><button id="modeCancel" type="button">ביטול</button></div>
+  <div id="modebar"><b id="modeText"></b><button id="modeHere" type="button" class="ghost">במיקום שלי</button><button id="modeUndo" type="button" class="ghost" aria-label="בטל נקודה אחרונה">↶</button><button id="modeDone" type="button" class="pri">סיום</button><button id="modeCancel" type="button">ביטול</button></div>
   <div id="login">
    <div class="card">
     <h2>כניסה לצוות הנוי</h2>
